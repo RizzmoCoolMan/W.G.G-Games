@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>W.G.G Games</title>
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: linear-gradient(to right, #141e30, #243b55);
+  color: white;
+}
+canvas {
+  background: linear-gradient(#87CEEB, #e0f7ff);
+  display: block;
+  margin: 20px auto;
+  border-radius: 15px;
+  border: 3px solid white;
+  touch-action: none;
+}
+button {
+  padding: 10px 20px;
+  margin: 5px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+}
+#hud { font-size: 18px; }
+</style>
+</head>
+<body>
+<h1>W.G.G Games</h1>
+<p>Made by @RizzmoGT</p>
+<div id="hud">Level: 1 | Score: 0</div>
+
+<button onclick="startDino()">Dino Game</button>
+<button onclick="startFlappy()">Flappy Bird</button>
+<button onclick="startAsteroid()">Asteroid Dodge</button>
+
+<canvas id="gameCanvas" width="500" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const hud = document.getElementById("hud");
+let gameInterval;
+let level = 1;
+let score = 0;
+
+function updateHUD(){ hud.textContent = `Level: ${level} | Score: ${score}`; }
+
+// SOUND
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(f,d=100){
+ let o=audioCtx.createOscillator();
+ let g=audioCtx.createGain();
+ o.connect(g); g.connect(audioCtx.destination);
+ o.frequency.value=f; o.start();
+ g.gain.setValueAtTime(0.1,audioCtx.currentTime);
+ setTimeout(()=>o.stop(),d);
+}
+
+function setupTap(action){
+ document.onkeydown=action;
+ canvas.onclick=action;
+ canvas.ontouchstart=(e)=>{e.preventDefault();action();};
+}
+
+// DRAW GROUND
+function drawGround(){
+ ctx.fillStyle="#654321";
+ ctx.fillRect(0,320,500,80);
+}
+
+// DINO GAME (IMPROVED)
+function startDino(){
+ clearInterval(gameInterval);
+ level=1; score=0;
+ let dino={x:50,y:280,vy:0};
+ let cactus={x:500,y:290,w:15,h:30};
+
+ setupTap(()=>{dino.vy=-14;beep(600);});
+
+ gameInterval=setInterval(()=>{
+  ctx.clearRect(0,0,500,400);
+  drawGround();
+
+  let speed=5+level*0.2;
+
+  dino.vy+=0.8;
+  dino.y+=dino.vy;
+  if(dino.y>280){dino.y=280; dino.vy=0;}
+
+  cactus.x-=speed;
+  if(cactus.x<0){
+    cactus.x=500;
+    level++; score+=10; beep(800);
+  }
+
+  // draw dino
+  ctx.fillStyle="green";
+  ctx.fillRect(dino.x,dino.y,25,25);
+  ctx.fillStyle="black";
+  ctx.fillRect(dino.x+15,dino.y+5,5,5);
+
+  // draw cactus
+  ctx.fillStyle="darkgreen";
+  ctx.fillRect(cactus.x,cactus.y,cactus.w,cactus.h);
+
+  // FIXED COLLISION (only if actually touching)
+  if(
+    dino.x < cactus.x + cactus.w &&
+    dino.x + 25 > cactus.x &&
+    dino.y + 25 > cactus.y
+  ){
+    beep(200,300);
+    alert("Game Over");
+    clearInterval(gameInterval);
+  }
+
+  updateHUD();
+ },30);
+}
+
+// FLAPPY (MORE DETAIL)
+function startFlappy(){
+ clearInterval(gameInterval);
+ level=1; score=0;
+ let bird={x:100,y:200,vy:0};
+ let pipe={x:500,gap:140,top:Math.random()*200};
+
+ setupTap(()=>{bird.vy=-9;beep(500);});
+
+ gameInterval=setInterval(()=>{
+  ctx.clearRect(0,0,500,400);
+
+  let speed=3+level*0.1;
+
+  bird.vy+=0.5;
+  bird.y+=bird.vy;
+
+  pipe.x-=speed;
+  if(pipe.x<-50){
+    pipe.x=500;
+    pipe.top=Math.random()*200;
+    level++; score+=10; beep(900);
+  }
+
+  // bird
+  ctx.fillStyle="yellow";
+  ctx.beginPath();
+  ctx.arc(bird.x,bird.y,10,0,Math.PI*2);
+  ctx.fill();
+
+  // pipes
+  ctx.fillStyle="green";
+  ctx.fillRect(pipe.x,0,50,pipe.top);
+  ctx.fillRect(pipe.x,pipe.top+pipe.gap,50,400);
+
+  if(bird.y<0||bird.y>400||
+    (bird.x+10>pipe.x && bird.x-10<pipe.x+50 &&
+    (bird.y-10<pipe.top||bird.y+10>pipe.top+pipe.gap))){
+    beep(200,300);
+    alert("Game Over");
+    clearInterval(gameInterval);
+  }
+
+  updateHUD();
+ },30);
+}
+
+// ASTEROID (BETTER LOOK)
+function startAsteroid(){
+ clearInterval(gameInterval);
+ level=1; score=0;
+ let player={x:250,y:200};
+ let asteroid={x:Math.random()*500,y:0};
+
+ canvas.onmousemove=e=>{player.x=e.offsetX;player.y=e.offsetY;};
+ canvas.ontouchmove=e=>{
+  const r=canvas.getBoundingClientRect();
+  player.x=e.touches[0].clientX-r.left;
+  player.y=e.touches[0].clientY-r.top;
+ };
+
+ gameInterval=setInterval(()=>{
+  ctx.clearRect(0,0,500,400);
+
+  let speed=5+level*0.3;
+
+  asteroid.y+=speed;
+  if(asteroid.y>400){
+    asteroid.y=0;
+    asteroid.x=Math.random()*500;
+    level++; score+=10; beep(700);
+  }
+
+  // player glow
+  ctx.fillStyle="cyan";
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,10,0,Math.PI*2);
+  ctx.fill();
+
+  // asteroid
+  ctx.fillStyle="gray";
+  ctx.beginPath();
+  ctx.arc(asteroid.x,asteroid.y,12,0,Math.PI*2);
+  ctx.fill();
+
+  if(Math.hypot(player.x-asteroid.x,player.y-asteroid.y)<18){
+    beep(200,300);
+    alert("You got hit!");
+    clearInterval(gameInterval);
+  }
+
+  updateHUD();
+ },30);
+}
+</script>
+</body>
+</html>
